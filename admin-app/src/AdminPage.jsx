@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { supabase } from './lib/supabase'
+import { useState } from 'react'
 import DashboardTab from './tabs/DashboardTab'
 import LeadsTab from './tabs/LeadsTab'
 import RefsTab from './tabs/RefsTab'
@@ -10,18 +9,20 @@ const TABS = [
   { key: 'refs', label: 'Ссылки' },
 ]
 
-function Login() {
-  const [email, setEmail] = useState('')
+// демо-режим: простой вход admin/admin, реальная авторизация — в боевой версии
+function Login({ onOk }) {
+  const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
   const [msg, setMsg] = useState('')
-  const [busy, setBusy] = useState(false)
 
-  async function go(e) {
+  function go(e) {
     e.preventDefault()
-    setBusy(true); setMsg('')
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) setMsg('Не получилось войти: ' + error.message)
-    setBusy(false)
+    if (login.trim() === 'admin' && password === 'admin') {
+      localStorage.setItem('sm_admin', '1')
+      onOk()
+    } else {
+      setMsg('Неверный логин или пароль')
+    }
   }
 
   return (
@@ -32,14 +33,14 @@ function Login() {
         {msg && <div className="err">{msg}</div>}
         <form onSubmit={go}>
           <div className="field">
-            <label>E-mail</label>
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)} />
+            <label>Логин</label>
+            <input value={login} onChange={e => setLogin(e.target.value)} autoFocus />
           </div>
           <div className="field">
             <label>Пароль</label>
             <input type="password" value={password} onChange={e => setPassword(e.target.value)} />
           </div>
-          <button className="btn" disabled={busy} style={{ width: '100%' }}>{busy ? '…' : 'Войти'}</button>
+          <button className="btn" style={{ width: '100%' }}>Войти</button>
         </form>
       </div>
     </div>
@@ -47,36 +48,10 @@ function Login() {
 }
 
 export default function AdminPage() {
-  const [session, setSession] = useState(undefined)
-  const [isAdmin, setIsAdmin] = useState(undefined)
+  const [authed, setAuthed] = useState(() => localStorage.getItem('sm_admin') === '1')
   const [tab, setTab] = useState('dash')
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => sub.subscription.unsubscribe()
-  }, [])
-
-  useEffect(() => {
-    if (!session) { setIsAdmin(undefined); return }
-    // RLS пускает в sm_admins только админов: пустой ответ = нет доступа
-    supabase.from('sm_admins').select('email').limit(1)
-      .then(({ data }) => setIsAdmin(!!(data && data.length)))
-  }, [session])
-
-  if (session === undefined) return <div className="wrap"><div className="loading">Загрузка…</div></div>
-  if (!session) return <div className="wrap"><Login /></div>
-
-  if (isAdmin === undefined) return <div className="wrap"><div className="loading">Проверяю доступ…</div></div>
-  if (!isAdmin) return (
-    <div className="wrap">
-      <div className="login-box panel">
-        <h3>Нет доступа</h3>
-        <p className="note">Аккаунт {session.user.email} не входит в список администраторов.</p>
-        <button className="sm" style={{ marginTop: 12 }} onClick={() => supabase.auth.signOut()}>Выйти</button>
-      </div>
-    </div>
-  )
+  if (!authed) return <div className="wrap"><Login onOk={() => setAuthed(true)} /></div>
 
   return (
     <div className="wrap">
@@ -87,7 +62,7 @@ export default function AdminPage() {
             <button key={t.key} className={'tab' + (tab === t.key ? ' on' : '')} onClick={() => setTab(t.key)}>{t.label}</button>
           ))}
         </div>
-        <button className="sm" onClick={() => supabase.auth.signOut()}>Выйти</button>
+        <button className="sm" onClick={() => { localStorage.removeItem('sm_admin'); setAuthed(false) }}>Выйти</button>
       </div>
       {tab === 'dash' && <DashboardTab />}
       {tab === 'leads' && <LeadsTab />}
