@@ -21,6 +21,69 @@ if (!sessionStorage.getItem('sm_visited')) {
     sbInsert('sm_visits', { ref_code: getRef() });
 }
 
+/* ===== КОНТЕНТ ИЗ БАЗЫ (страны и лагеря, редактируются в админке) ===== */
+function sbGet(table, order) {
+    return fetch(`${SB_URL}/rest/v1/${table}?select=*&visible=eq.true&order=${order}`, {
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
+    }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+}
+
+function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s || '';
+    return d.innerHTML;
+}
+
+sbGet('sm_countries', 'sort.asc').then(rows => {
+    const grid = document.querySelector('.countries__grid');
+    if (!rows || !rows.length || !grid) return; // база недоступна — остаётся статичная версия
+    grid.innerHTML = rows.map(c => `
+        <div class="country-card">
+            <div class="country-card__flag">${esc(c.flag)}</div>
+            <h3 class="country-card__name">${esc(c.name)}</h3>
+            <p class="country-card__info">${esc(c.info)}</p>
+            ${c.tag ? `<span class="country-card__tag">${esc(c.tag)}</span>` : ''}
+        </div>`).join('');
+
+    // селект «Предпочтительная страна» в форме — те же страны, что на витрине
+    const sel = document.getElementById('bookingCountry');
+    if (sel) {
+        sel.innerHTML = '<option value="" selected>Не определился(-ась)</option>' +
+            rows.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+    }
+});
+
+sbGet('sm_camps', 'sort.asc').then(rows => {
+    const grid = document.querySelector('.camps__grid');
+    if (!rows || !rows.length || !grid) return;
+    grid.innerHTML = rows.map(c => `
+        <div class="camp-card">
+            <div class="camp-card__image">
+                <svg viewBox="0 0 400 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="400" height="240" fill="${esc(c.color)}"/>
+                    <circle cx="320" cy="60" r="30" fill="rgba(255,138,76,0.3)"/>
+                    <rect x="40" y="140" width="80" height="60" rx="4" fill="rgba(255,255,255,0.1)"/>
+                    <rect x="140" y="120" width="60" height="80" rx="4" fill="rgba(255,255,255,0.08)"/>
+                    <path d="M0 200 Q100 170 200 190 Q300 210 400 180 V240 H0Z" fill="rgba(255,255,255,0.05)"/>
+                    <text x="200" y="130" text-anchor="middle" fill="rgba(255,255,255,0.35)" font-size="14" font-family="Inter">${esc(c.label)}</text>
+                </svg>
+            </div>
+            <div class="camp-card__body">
+                <div class="camp-card__tags">
+                    ${c.lang_tag ? `<span class="tag tag--lang">${esc(c.lang_tag)}</span>` : ''}
+                    ${c.season_tag ? `<span class="tag tag--season">${esc(c.season_tag)}</span>` : ''}
+                </div>
+                <h3 class="camp-card__title">${esc(c.title)}</h3>
+                <p class="camp-card__text">${esc(c.body)}</p>
+                <div class="camp-card__meta">
+                    ${c.age ? `<span>🎂 ${esc(c.age)}</span>` : ''}
+                    ${c.duration ? `<span>📅 ${esc(c.duration)}</span>` : ''}
+                </div>
+                <a href="#booking" class="btn btn--primary btn--sm">Забронировать</a>
+            </div>
+        </div>`).join('');
+});
+
 /* ===== HEADER ===== */
 const header = document.getElementById('header');
 const burger = document.getElementById('burger');
