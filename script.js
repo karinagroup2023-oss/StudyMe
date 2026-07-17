@@ -1,3 +1,26 @@
+/* ===== SUPABASE (заявки и визиты) ===== */
+// anon-ключ публичный по определению — доступ ограничен RLS-политиками
+const SB_URL = 'https://kvhzixsmbqaoxdkofdbi.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2aHppeHNtYnFhb3hka29mZGJpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4NTg2OTYsImV4cCI6MjA5NTQzNDY5Nn0.2UZ3Qem1jDc4SEt-Eipea9L6ZjBjlkSeE8yBdPGt5cI';
+
+function sbInsert(table, row) {
+    return fetch(`${SB_URL}/rest/v1/${table}`, {
+        method: 'POST',
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(row),
+    }).catch(() => {});
+}
+
+/* Канальные ссылки: ?ref=код запоминается, визит считается один раз за сессию */
+const refParam = new URLSearchParams(window.location.search).get('ref');
+if (refParam) localStorage.setItem('sm_ref', refParam);
+const getRef = () => localStorage.getItem('sm_ref') || '';
+
+if (!sessionStorage.getItem('sm_visited')) {
+    sessionStorage.setItem('sm_visited', '1');
+    sbInsert('sm_visits', { ref_code: getRef() });
+}
+
 /* ===== HEADER ===== */
 const header = document.getElementById('header');
 const burger = document.getElementById('burger');
@@ -98,6 +121,9 @@ if (bookingForm) {
         modalText.appendChild(document.createElement('br'));
         modalText.appendChild(document.createElement('br'));
         modalText.appendChild(document.createTextNode('Мы свяжемся с вами в течение 24 часов.'));
+
+        // Заявка в базу (админка) — не блокируем WhatsApp-поток
+        sbInsert('sm_leads', { name, phone, email, program, country, ref_code: getRef() });
 
         // Open WhatsApp with details
         const waText = encodeURIComponent(
