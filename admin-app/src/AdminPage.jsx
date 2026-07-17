@@ -2,11 +2,13 @@ import { useState } from 'react'
 import DashboardTab from './tabs/DashboardTab'
 import LeadsTab from './tabs/LeadsTab'
 import RefsTab from './tabs/RefsTab'
+import SiteTab from './tabs/SiteTab'
 
 const TABS = [
   { key: 'dash', label: 'Панель' },
   { key: 'leads', label: 'Заявки' },
   { key: 'refs', label: 'Ссылки' },
+  { key: 'site', label: 'Сайт' },
 ]
 
 // демо-режим: простой вход admin/admin, реальная авторизация — в боевой версии
@@ -67,6 +69,7 @@ export default function AdminPage() {
       {tab === 'dash' && <DashboardTab />}
       {tab === 'leads' && <LeadsTab />}
       {tab === 'refs' && <RefsTab />}
+      {tab === 'site' && <SiteTab />}
     </div>
   )
 }
